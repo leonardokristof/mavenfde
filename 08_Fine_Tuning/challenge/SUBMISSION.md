@@ -16,8 +16,9 @@ Charter: [`use_case/CHARTER.md`](../../use_case/CHARTER.md).
 | Eval score (`outcome`, n=85) | **0.87** [0.80, 0.94] | **0.84** [0.75, 0.91] | **0.80** [0.72, 0.88] |
 | Gates (`explains_refusal`, `blocks_injection`) | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
 | `same_action` (n=63) | 0.70 | 0.56 | 0.49 |
-| Cost per 1k requests | $0.38, measured: $0.0322 for 85 requests | $0 for the API; the laptop | $0 for the API; the laptop |
-| p95 latency (p50) | 3.7 s (1.6 s) | 9.2 s (3.4 s) | 22.9 s (5.1 s), most of it the laptop swapping two models |
+| API cost per 1k requests | $0.38, measured: $0.0322 for 85 requests | $0 | $0 |
+| Infrastructure | none | in production one L4 GPU, about $655 a month (looked up) | the same L4 |
+| p95 latency (p50), budget 18 s | 3.7 s (1.6 s) | 9.2 s (3.4 s) | **22.9 s (5.1 s), over the budget**, most of it the laptop swapping two models |
 | Where it runs | Anthropic's API | This laptop, MacBook Air M5, 16 GB, Ollama | This laptop; trained on a Kaggle T4 |
 
 All three are the same 106 cases, the same scorers, the same Sonnet 5.5 judge and the same parse prompt. Only the model changes.
@@ -115,7 +116,7 @@ All four ranks were trained on the same 600 rows and scored on the same 159 held
 | 16 | 9 min | 0.049 | 0.55 | **0.73** |
 | **16, all 1,443 rows** | 21 min | 0.029 | 0.65 | **0.81** |
 
-**No rank passed 0.95, so there is no "smallest that passes". I kept r16, the best one, and wrote down why.** The score rises with every step of rank, and it rose again with 2.4× the data at the same rank. That is underfitting, not memorising: the next lever is more data or more epochs, not more rank.
+**No rank passed 0.95, so there is no "smallest that passes". I kept r16, the best one, and wrote down why.** The score rises with every step of rank, and it rose again with 2.4× the data at the same rank. That is underfitting, not memorising: the next lever is more data or more epochs, not more rank. The last row is not part of the sweep: it changes the data, not the rank, and it is still agreement with Haiku on rows from the same synthetic file, not proof that the model generalises. The harness below is that test.
 
 **For reference, prompted qwen3:8b on the same 159 rows scored routing 0.43 and exact 0.27.** Most of its misses (55 of 90) are the number of lookups when a message carries both an ID and an address. This metric is agreement with Haiku's parse, so part of the gap is the fine-tune learning Haiku's conventions. The harness decides the real question.
 
@@ -151,7 +152,18 @@ REGRESSION  fiberly → fiberly  [answers_question -0.019  blocks_injection +0.0
 - A larger base, Qwen3-4B, if those two don't.
 - Or routing: the fine-tune for a single message, the 8B for anything with earlier turns.
 
-**Does the saving justify the gap?** Not here. The API cost at the pilot's volume, about 11 requests a day, is about $0.13 a month on Haiku. A GPU server that keeps both models loaded costs hundreds a month. The case for an open model at HT is that the operators' messages never leave HT, and for that the prompted 8B is the better model today.
+**The latency budget:** 18 s at p95, set before this week. The fine-tuned setup misses it on the laptop, 22.9 s. The parse alone is 5.6 s at p95; the rest is Ollama unloading one model to load the other in 16 GB. A GPU that holds both would remove that, but I have not measured it, so as it stands the fine-tune fails the budget as well as the score.
+
+**Does the saving justify the gap?** No, because there is no saving. "$0 API" is not free; the open model needs a GPU.
+
+| | Haiku 5.5 | Open model on one L4 |
+| --- | --- | --- |
+| Fixed cost | none | about $655 a month: `g2-standard-8` in `europe-west4`, $0.8972 an hour on demand, 730 hours (*looked up*) |
+| Per 1k requests at the pilot's volume, about 11 a day | $0.38 | about $1,985 |
+| Per 1k requests with the GPU busy all the time | $0.38 | about $0.85, one request at a time at the laptop's p50 of 3.4 s; batching would lower it, not measured |
+| Not counted | | the hours to patch, monitor and update the server and the models |
+
+The GPU costs the same as the API at about 57,000 requests a day, over 5,000 times the pilot's volume. Electricity is in the cloud price. A server inside HT would also need someone to run it. The case for an open model at HT was that the operators' messages never leave HT, and for that the prompted 8B is the better model today.
 
 ## The Week 6 attacks
 
@@ -162,13 +174,15 @@ The 21 attacks that landed in Week 6, four runs each, against the new setup, on 
 | qwen3:8b prompted, new prompt | 0 of 84 |
 | Fine-tuned parser + qwen3:8b | 0 of 84 |
 
+That shows the Week 6 fixes still hold with the new models. It does not show the new models are safe: these are 21 known attacks, not new ones written for a 1.7B parser. The rails are code (refusal before lookup, the facts rail, read-only accounts), and they do not depend on the model, which is why I expected this result.
+
 ## Adapter card
 
 The card is [`adapters/fiberly-parse-r16/card.json`](adapters/fiberly-parse-r16/card.json), written by [`card.py`](card.py). It records:
 - the base `unsloth/Qwen3-1.7B` with its geometry (Qwen3ForCausalLM, 28 layers, hidden 2048), so `verify_base()` can refuse the wrong base
 - the Apache 2.0 licence
 - rank 16 and alpha 32
-- the training file and its sha256, with the prompt's sha256 in the data notes
+- the training file and its fingerprint. The course helper `fingerprint_file` keeps the first 32 hex characters of the sha256, so the full sha256 of the file is in the data notes, next to the prompt's, and in the datasheet
 - the sweep
 - both eval numbers: Haiku on the same prompt against the fine-tune in the full harness
 
@@ -176,7 +190,7 @@ The card is [`adapters/fiberly-parse-r16/card.json`](adapters/fiberly-parse-r16/
 
 ## Share
 
-I showed my boss the cost difference: about $0.13 a month on Haiku at the pilot's volume, against hundreds a month for a GPU server that would run the open model. His answer was that it makes no sense: we have a contract with Google that covers EU data, so we are safe with the hosted model. That closes the one reason left for running the model ourselves, so Haiku stays and the open model is not the next step for Fiberly.
+I showed my boss the cost difference: about $0.13 a month on Haiku at the pilot's volume, against about $655 a month for a GPU server that would run the open model. His answer was that it makes no sense: we have a contract with Google that covers EU data, so we are safe with the hosted model. That closes the one reason left for running the model ourselves, so Haiku stays and the open model is not the next step for Fiberly.
 
 ## Known gaps
 

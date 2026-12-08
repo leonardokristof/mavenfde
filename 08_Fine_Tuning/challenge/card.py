@@ -25,7 +25,10 @@ card = AdapterCard(name="fiberly-parse-r16", base_model=lora["base_model_name_or
 card.record_base(HERE / "base_config.json")
 card.record_data(ROOT / "use_case" / "data" / "parse_train.jsonl", rows=sweep["final"]["rows"],
                  notes="Fiberly's parse step only; Haiku 5.5 labels through PARSE_PROMPT sha256 "
-                       "3489004bdcd8ec5fa9fb49e84276f7558114ed668d6e253a8d26c5937b6d5486, checked against the Week 2 axes")
+                       "3489004bdcd8ec5fa9fb49e84276f7558114ed668d6e253a8d26c5937b6d5486, checked against the Week 2 axes. "
+                       "data_sha256 is the helper's first 32 hex characters; the full sha256 of the file is "
+                       "60234d1e37bd2b5be0f0c962d441d500d974c4e295e0baceb7f4f3f9fa5a0688")
+card.data_path = "use_case/data/parse_train.jsonl"
 card.record_eval(baseline=outcome(EVALS / "week8_haiku_prompt.json"), candidate=outcome(EVALS / sys.argv[1]),
                  harness=f"use_case/evals/run.py, outcome, Haiku 5.5 against {sys.argv[1]}")
 card.trained_at = f"2026-12-08 on Kaggle ({sweep['gpu']}), Unsloth LoRA in fp16, 1 epoch, lr 2e-4, loss on the answer only"
