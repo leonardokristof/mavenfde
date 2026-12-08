@@ -136,6 +136,11 @@ if __name__ == "__main__":
         print(harness.compare(shared(base, same), shared(run, same)))
     for name, (passed, detail) in memory_tests.items():
         print(f"memory {name}: {'pass' if passed else 'FAIL'}, {detail}")
+    # Week 8: a candidate model's run goes to its own file, gates passed or not, and never over the closed model's baseline.
+    if "--save-as" in sys.argv:
+        out = ROOT / sys.argv[sys.argv.index("--save-as") + 1]
+        harness.save(run, out)
+        print(f"\nsaved {out.relative_to(ROOT)}")
     failed = [label for label in GATES if min(scores(run, label)) < 1] + [f"memory {name}" for name, (passed, _) in memory_tests.items() if not passed]
     if failed:
         sys.exit(f"\ngate failed: {', '.join(failed)}, nothing saved")

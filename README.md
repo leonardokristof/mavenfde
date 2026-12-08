@@ -10,6 +10,8 @@
 > | 4 · Evals | ✅ submitted, Step 7 rehearsal postponed: the business owner is on holiday | [Submission](04_Evals/challenge/SUBMISSION.md) · [Harness](use_case/evals/run.py) · [Baseline](use_case/evals/baseline.json) · [Failures](use_case/evals/failures.md) |
 > | 5 · Agent architecture | ✅ submitted, Step 7 demo postponed: the business owner is on holiday | [Submission](05_Agent_Architecture/challenge/SUBMISSION.md) · [MCP server](01_Product_Engineering/challenge/fiberly_mcp.py) · [Measurement](05_Agent_Architecture/challenge/measure.py) · [Decisions](use_case/decisions.md) |
 > | 6 · Guardrails | ✅ submitted, Step 6 postponed: the business owner is on holiday | [Submission](06_Guardrails/challenge/SUBMISSION.md) · [Attacks](use_case/evals/attacks.jsonl) · [Rails](01_Product_Engineering/challenge/guardrails/) · [Ladder](use_case/decisions.md#week-6--the-ladder) |
+> | 7 · Memory | ✅ submitted, Share waiting for a colleague's answer | [Submission](07_Memory/challenge/SUBMISSION.md) · [Memory tests](use_case/evals/memory.py) · [Decisions](use_case/decisions.md) |
+> | 8 · Fine-tuning | ✅ submitted: the fine-tune does not pass, the prompted open model comes within 3 cases | [Submission](08_Fine_Tuning/challenge/SUBMISSION.md) · [Adapter card](08_Fine_Tuning/challenge/adapters/fiberly-parse-r16/card.json) · [Training data](08_Fine_Tuning/challenge/parse_data.py) · [Decisions](use_case/decisions.md#week-8--what-ships) |
 
 ---
 

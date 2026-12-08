@@ -1,0 +1,29 @@
+{
+  "name": "fiberly-parse-r16",
+  "base_model": "unsloth/Qwen3-1.7B",
+  "base_licence": "apache-2.0",
+  "base_revision": "",
+  "rank": 16,
+  "alpha": 32,
+  "target_modules": [
+    "down_proj",
+    "gate_proj",
+    "k_proj",
+    "o_proj",
+    "q_proj",
+    "up_proj",
+    "v_proj"
+  ],
+  "base_layers": 28,
+  "base_hidden": 2048,
+  "base_architecture": "Qwen3ForCausalLM",
+  "data_path": "/Users/kristof2507/Desktop/AI FDE/mavenfde/use_case/data/parse_train.jsonl",
+  "data_rows": 1443,
+  "data_sha256": "60234d1e37bd2b5be0f0c962d441d500",
+  "data_notes": "Fiberly's parse step only; Haiku 5.5 labels through PARSE_PROMPT sha256 3489004bdcd8ec5fa9fb49e84276f7558114ed668d6e253a8d26c5937b6d5486, checked against the Week 2 axes",
+  "eval_harness": "use_case/evals/run.py, outcome, Haiku 5.5 against week8_finetuned.json",
+  "eval_baseline": 0.8706,
+  "eval_candidate": 0.8,
+  "trained_at": "2026-12-08 on Kaggle (Tesla T4), Unsloth LoRA in fp16, 1 epoch, lr 2e-4, loss on the answer only",
+  "notes": "Rank sweep on 600 rows, held-out routing: r2 0.5975, r4 0.6415, r8 0.6667, r16 0.7296. none passed, the best one; final r16 on all rows: routing 0.8113."
+}
