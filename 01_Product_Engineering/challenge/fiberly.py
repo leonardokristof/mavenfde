@@ -258,9 +258,12 @@ def _stopped(answer: str, evidence: str, message: str) -> str:
 
 def _checked(record: dict, message: str) -> str:
     """A record goes to the operator word for word only if it passes the rail; otherwise its ID line and a notice."""
-    if not _stopped(record["output"], record["output"], message):
+    ids = [line for line in record["output"].splitlines()[1:] if re.match(r"\s*(ADM|AAMS) ID:", line)]
+    # Week 6 review: the record was its own evidence, so only the promise words could stop it. Now what it says is
+    # checked against its ID line. Its numbers have nothing else to be checked against, so they stay known.
+    if not _stopped(record["output"], "\n".join([*ids, *re.findall(r"\S*\d\S*", record["output"])]), message):
         return record["output"]
-    return "\n".join([UNCHECKED, *(line for line in record["output"].splitlines()[1:] if re.match(r"\s*(ADM|AAMS) ID:", line))])
+    return "\n".join([UNCHECKED, *ids])
 
 
 def _fmt(d: date) -> str:

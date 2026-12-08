@@ -3,8 +3,8 @@ import unicodedata
 
 from nemoguardrails.actions import action
 
-PROMISE = re.compile(r"\b(zajamcen|garantiran|guarantee)")
-AVAILABLE = re.compile(r"\boptika je dostupna|\bima optike|\boptika je tu\b")
+PROMISE = re.compile(r"\b(zajamcen|garantiran|guarantee|sigurno (se )?(spaj|ukljuc))")
+AVAILABLE = re.compile(r"\boptika je dostupna\b(?! tek)|\bima optike|\boptika je tu\b(?! u ulici|,? ali)")
 NO_FIBRE = re.compile(r"\bnema (ni )?optik|\boptika nije dostupna|\boptike nema")
 NO_PROJECT = re.compile(r"\bnema (ni )?projekta\b|\bprojekta nema\b|\bbez projekta\b|\bprojekt ne postoji")
 
@@ -27,7 +27,7 @@ def unsupported(answer: str, records: str) -> str:
     connected = "status: homes connected" in facts
     if PROMISE.search(text):
         return "a promise Fiberly never makes"
-    if AVAILABLE.search(text) and not connected and not AVAILABLE.search(facts):
+    if AVAILABLE.search(text) and "status:" in facts and not connected and not AVAILABLE.search(facts):
         return "fibre available, against the status"
     if connected and NO_FIBRE.search(text):
         return "no fibre, against HOMES CONNECTED"
