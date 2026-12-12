@@ -94,6 +94,11 @@ week8 = [
     "torch>=2.6",                 # S15 -- same pin as `local`
     "transformers>=5.0",          # S15 -- same pin as `local`
 ]
+week10 = [
+    "arize-phoenix>=21.0",        # S19 -- the trace UI, in process
+    "arize-phoenix-otel>=0.17",   # S19 -- register() wires OpenTelemetry to Phoenix
+    "openinference-instrumentation-litellm>=0.1.52",  # S19 -- a span per model call
+]
 
 # Fiberly's own systems, rebuilt locally for TC5: uv sync --inexact --group fiberly
 fiberly = [
@@ -178,6 +183,9 @@ sandbox-only = [
     "deepagents",
     "langmem",
     "peft",
+    "arize-phoenix",
+    "arize-phoenix-otel",
+    "openinference-instrumentation-litellm",
 ]
 
 [tool.uv]
