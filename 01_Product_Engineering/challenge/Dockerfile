@@ -1,7 +1,8 @@
 # A plain, readable Dockerfile. Not the smallest possible image, not the
 # cleverest. You should be able to read every line and say what it does.
 
-FROM python:3.12-slim
+# Pinned by digest, Week 9: the tag moves when the image is rebuilt, the digest does not.
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 
 # uv installs dependencies fast and is already how we run things locally.
 # Pinned, Week 9: `latest` means the build next month is not the build that was tested.

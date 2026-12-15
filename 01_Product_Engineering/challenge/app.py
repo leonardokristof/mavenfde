@@ -45,14 +45,17 @@ def operator(request: gr.Request | None) -> tuple[str | None, list[str] | None]:
 # output components and silently returns nothing. Ask us how we know.
 
 
-@app.api(name="chat")
+# Week 9: in prod, where Fiberly reads the databases, only the records endpoint and why() are served. The plain chat
+# with the model and the nine invented Week 1 buildings stay on the laptop.
+DEMO = os.getenv("FIBERLY_SOURCE") != "databases"
+
+
 def chat(message: str, history: list | None = None, request: gr.Request = None) -> str:
     """Stream a reply to one user message."""
     operator(request)
     yield from stream_reply(message, history)
 
 
-@app.api(name="answer_fibre_question")
 def answer_fibre_question(message: str, history: list | None = None, request: gr.Request = None) -> str:
     """Answer an operator's question about fibre at an address, an ADM ID or an AAMS request number.
 
@@ -62,6 +65,11 @@ def answer_fibre_question(message: str, history: list | None = None, request: gr
     """
     operator(request)
     return solve(Request(message=message, history=history or [])).model_dump_json()
+
+
+if DEMO:
+    app.api(chat, name="chat")
+    app.api(answer_fibre_question, name="answer_fibre_question")
 
 
 @app.api(name="answer_from_records")

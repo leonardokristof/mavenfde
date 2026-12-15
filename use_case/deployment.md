@@ -1,6 +1,6 @@
 # Deployment handover
 
-Seven answers for the DevOps department. The manifests are in [`01_Product_Engineering/challenge/deploy/`](../01_Product_Engineering/challenge/deploy/). Fiberly is not on dev yet, so the numbers come from the image run on my laptop with the manifest's limits: read-only root filesystem, UID 10001, all capabilities dropped, writable `/tmp` and `/log` only.
+Seven answers for the DevOps department. The manifests are in [`01_Product_Engineering/challenge/deploy/`](../01_Product_Engineering/challenge/deploy/). Fiberly is not on dev yet, so the numbers come from the image run on my laptop with the manifest's limits: read-only root filesystem, UID 10001, all capabilities dropped, writable `/tmp` and `/log` only. They are a local check under those limits, not the cluster's numbers.
 
 **What does it need to run?** One container, no GPU. At rest it uses 304 MiB of memory and about 5 percent of a CPU core, and 320 MiB after answering requests. I ask for 250m CPU and 512 MiB, with limits of 1 CPU and 1 GiB. `/health` answered 5 seconds after start. It also needs a 1 GiB disk for the request log. The image is 980 MB.
 
@@ -14,4 +14,4 @@ Seven answers for the DevOps department. The manifests are in [`01_Product_Engin
 
 **What is your traffic shape?** The pilot had 107 requests, about 11 a day; the production volume is not known yet. One answer takes 2.1 s at the median and 4.6 to 5.0 s at p95 on the model (Week 8), against a budget of 18 s at p95. No peak hour has been measured.
 
-**What does it call?** The internal AI gateway for the model, Trino for the register and the warehouse, and Pagesnap's MySQL, all internal and in the same network as the clusters. Later the owners' MCP servers on the central MCP gateway replace Trino and MySQL. The one public host is Entra ID, for the keys that check each operator's token. Gradio's usage analytics and LiteLLM's price list from GitHub are switched off in the manifest, so neither calls out. The frontend loads nothing from a CDN.
+**What does it call?** The internal AI gateway for the model, Trino for the register and the warehouse, and Pagesnap's MySQL, all internal and in the same network as the clusters. Later the owners' MCP servers on the central MCP gateway replace Trino and MySQL. The one public host is Entra ID, for the keys that check each operator's token. A NetworkPolicy cannot name a host, so the manifest opens nothing public and that host needs a rule by name from you; until then the login fails closed. Gradio's usage analytics and LiteLLM's price list from GitHub are switched off in the manifest, so neither calls out. The frontend loads nothing from a CDN.

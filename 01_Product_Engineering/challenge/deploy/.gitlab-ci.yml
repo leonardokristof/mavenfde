@@ -1,14 +1,20 @@
-# Runs on a version tag, not on every commit, so the build and the deploy use the same tag.
+# Two kinds of pipeline. A merge request gets the checks that need no model and cost nothing. A version tag gets
+# everything: the checks, the eval gate, the build, the scan and the deploy, so the build and the deploy use the same tag.
 # The deploy is plain kubectl so it can be read here; at work the same values go into the shared Helm chart.
-stages: [test, build, deploy]
+stages: [test, build, scan, deploy]
 
 workflow:
   rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_TAG
 
 variables:
   IMAGE: $REGISTRY/fiberly        # <region>-docker.pkg.dev/<project>/<repo>
   APP_DIR: 01_Product_Engineering/challenge
+
+.on_tag:
+  rules:
+    - if: $CI_COMMIT_TAG
 
 secrets:
   stage: test
@@ -16,7 +22,7 @@ secrets:
   script:
     - gitleaks detect --source . --no-banner
 
-# The manifests, and the Week 9 authorisation test, which needs no model.
+# The manifests, who may read which records, and the login, all without a model.
 test:
   stage: test
   image: python:3.12-slim
@@ -25,11 +31,13 @@ test:
     - uv sync --frozen --group dev
     - uv run --group dev python scripts/check_manifests.py
     - cd use_case/evals && uv run python access.py
+    - cd ../../$APP_DIR && uv sync --frozen && uv run python ../../use_case/evals/login.py
 
-# The eval gate: the Week 4 harness on the new version. It fails the pipeline if a gate case breaks,
-# a memory or access test fails, or the headline falls under 0.80 (the baseline is 0.88).
+# The eval gate: the Week 4 harness on the new version. It fails the pipeline if a gate case breaks, a memory or
+# access test fails, or the headline falls under 0.80 (the baseline is 0.88).
 # Measured on 15 December: 451 s and $0.58 a run, on the course key against invented data.
 eval:
+  extends: .on_tag
   stage: test
   image: python:3.12-slim
   script:
@@ -38,12 +46,29 @@ eval:
     - cd use_case/evals && uv run python run.py --min-score 0.8
 
 build:
+  extends: .on_tag
   stage: build
   image: gcr.io/google.com/cloudsdktool/google-cloud-cli:slim
   script:
     - gcloud builds submit $APP_DIR --tag $IMAGE:$CI_COMMIT_TAG
 
+# Known vulnerabilities stop the release at HIGH and CRITICAL, and the image's bill of materials is kept with it.
+# The runner's login to the registry is the same one the deploy uses, set up by DevOps.
+scan:
+  extends: .on_tag
+  stage: scan
+  image:
+    name: aquasec/trivy:0.69.3
+    entrypoint: [""]
+  script:
+    - trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed $IMAGE:$CI_COMMIT_TAG
+    - trivy image --format cyclonedx --output sbom.cdx.json $IMAGE:$CI_COMMIT_TAG
+  artifacts:
+    paths: [sbom.cdx.json]
+    expire_in: 1 year
+
 .deploy:
+  extends: .on_tag
   image: <kubectl-image>
   script:
     - kubectl -n $K8S_NAMESPACE create secret generic fiberly-secrets

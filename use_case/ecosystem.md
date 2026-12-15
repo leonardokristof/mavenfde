@@ -181,21 +181,21 @@ At work the teams that own the source systems are going to expose them as MCP se
 | 3 | Compute | Is there a GPU pool, and how do you get on it? | Fiberly needs none: the model is hosted behind the internal AI gateway. |
 | 4 | Compute | Who owns the cluster, and what is their intake process? | The DevOps department. A GCP project with admin rights for us and a GKE namespace take about 2 days. The Helm chart and the GitLab CI/CD are ours; network openings and service account roles we ask DevOps for. Databases belong to the DBA team. |
 | 5 | Images | Is there an internal registry? | A shared Artifact Registry for dev and prod, versions told apart by tag. Images are built by Cloud Build from CI. |
-| 6 | Images | Is there a base image you must start from? | No. Fiberly's Dockerfile starts from `python:3.12-slim` by tag, which gets pinned by digest before prod. The `uv` it copies was `latest` and is now pinned to one version. |
-| 7 | Images | Does an image need scanning or signing before it can run? | A secret scan runs in every pipeline before the image is pushed. Vulnerability scanning and an SBOM come before prod. No signing; the platform does not ask for it. |
+| 6 | Images | Is there a base image you must start from? | No. Fiberly's Dockerfile starts from `python:3.12-slim`, now pinned by digest, and the `uv` it copies is pinned to one version instead of `latest`. |
+| 7 | Images | Does an image need scanning or signing before it can run? | The platform asks for a secret scan in every pipeline. Fiberly's pipeline adds a vulnerability scan that stops a release on HIGH or CRITICAL, and keeps the image's SBOM. No signing; the platform does not ask for it. |
 | 8 | Identity | How do users authenticate? | Entra ID single sign-on, for the whole company and every system. |
 | 9 | Identity | Is SSO terminated before my app, or must I implement it? | Before it. Users sign in with Entra ID and every request reaches the app with an Entra token. The app checks the token itself (signature, issuer, audience, expiry) and takes the operator and the roles from it. Fiberly does this since Week 9, in `app.py`, and the operator's areas decide which records it searches. It is switched on by the tenant and app registration IDs, and the app registration in Entra ID is still to be made. With the login in place, `why()` from Week 7 is now an endpoint that explains the signed-in operator's own requests. |
 | 10 | Identity | How does my app authenticate outward? | The model: through the internal AI gateway, with a service account of its own for Fiberly. The source systems: Trino and Pagesnap's MySQL with a read-only account, later the owners' MCP servers on the central MCP gateway. |
 | 11 | Identity | Is workload identity available, or is it secrets? | Workload identity, for GCP services. Fiberly calls none directly, so its credentials are secrets: the gateway key and the read-only database passwords. |
-| 12 | Identity | Is my service reachable except through the gateway? | No. A default-deny NetworkPolicy lets in only the gateway's namespace and monitoring. |
+| 12 | Identity | Is my service reachable except through the gateway? | No. A default-deny NetworkPolicy lets in only the gateway's namespace and monitoring, and lets out only DNS and the three internal systems Fiberly reads. |
 | 13 | Secrets | Where do secrets live? | Masked GitLab CI variables, written into a Kubernetes secret at deploy time. Nothing in the image. |
 | 14 | Secrets | How are they injected, and how are they rotated? | As environment variables from that secret. No rotation: a new value is a new CI variable and a new deploy. |
-| 15 | Network | Can the app reach the internet? Via a proxy? | From the cluster, through Cloud NAT with a fixed address. Fiberly needs one public host, Entra ID, for the keys that check the token. The gateway and the source systems are internal. The proxy, PAC file and corporate CA from Week 1 are the laptop's. |
+| 15 | Network | Can the app reach the internet? Via a proxy? | From the cluster, through Cloud NAT with a fixed address. Fiberly needs one public host, Entra ID, for the keys that check the token. A NetworkPolicy matches addresses, not names, so that host gets a rule by name from DevOps, and the manifest opens nothing public until then. The gateway and the source systems are internal. The proxy, PAC file and corporate CA from Week 1 are the laptop's. |
 | 16 | Network | What is on the egress allowlist, and who adds to it? | No allowlist per host: public HTTPS goes out through NAT. A firewall request for a new host takes about 3 days, longer if it needs a security procedure. |
 | 17 | Network | Which VPC or VNet, and what can it reach internally? | The clusters are in the company network, the same one as the systems Fiberly reads, so Trino, Pagesnap and the gateway are reachable from there. If one is not, it gets a proxy rule. |
 | 18 | Data | What classification may this app process? | Internal operational data with personal data in it: addresses, the names of responsible people, and in AAMS possibly customer details. |
 | 19 | Data | May data leave the region? | No. The internal AI gateway is Vertex AI underneath, EU only, and the source data stays where it is. |
-| 20 | Data | How long may prompts and responses be retained? | No limit is defined; it depends on the use case. Fiberly's Week 7 log keeps every request with the records it read, so it needs a retention rule before prod. The business owner already said: no memory about a person until its retention is approved. |
+| 20 | Data | How long may prompts and responses be retained? | No limit is defined; it depends on the use case. Fiberly's Week 7 log keeps every request with the records it read and the operator who asked, so it needs a retention rule before prod. The business owner said in Week 7 that memory about a person waits until its purpose and retention are approved, with the DPO among those who confirm it. The DPO is on the checkpoint map for this. |
 | 21 | Data | Is there a DLP scan on egress? | Unknown. |
 | 22 | Models | Is there an approved internal LLM endpoint? | Yes, the internal AI gateway, which I maintain. Fiberly gets its own service account on it. |
 | 23 | Models | May I download open weights? From where? | No. Fiberly uses the hosted models on the gateway. The Week 8 fine-tune of Qwen3-1.7B stays a course experiment. |
@@ -203,7 +203,7 @@ At work the teams that own the source systems are going to expose them as MCP se
 | 25 | Legacy | What must this integrate with, and who owns it? | The building register, FIS, AAMS, the contact matrix and Pagesnap, through Trino and MySQL, later through their owners' MCP servers. Each system's team owns its system. |
 | 26 | Legacy | Is it real-time or batch? | Real-time. |
 | 27 | Process | Who approves a deployment? | Dev deploys from CI on its own. Prod waits for one manual approval from the business owner of the tool, who accepted that role. Changes on the cluster side go through DevOps. |
-| 28 | Process | What review is required, and how long does it take? | Code review, QA and the pipeline tests, including the eval gate, before every deploy. The model path needs no separate Security agreement: the internal AI gateway already has one, and Fiberly's model calls go through it. The personal data Fiberly reads is covered by the access each system's owner approves. |
+| 28 | Process | What review is required, and how long does it take? | Code review, QA and the pipeline tests, including the eval gate, before every deploy. The model path needs no separate Security agreement: the internal AI gateway already has one, and Fiberly's model calls go through it. Read access to the personal data in the source systems is approved by each system's owner. What the gateway's approval does not cover is Fiberly's own log of who asked what, so its purpose and retention go to the DPO. |
 | 29 | Process | Who is on call for it once it is live? | Our team. The business side does not take it over. If a deploy fails or the cluster has a problem, the DevOps department handles the GKE side. |
 | 30 | Process | What is the rollback procedure? | Redeploy the previous image tag. One copy with `Recreate`; the log stays on its disk. |
 
@@ -215,15 +215,16 @@ At work the teams that own the source systems are going to expose them as MCP se
 
 **Checkpoint map**
 
-From today to the first prod deploy. Security and the DPO are not on it: the internal AI gateway's approval covers the model, and the owners' approval of each read-only account covers the data.
+From today to the first prod deploy. Security is not on it: the internal AI gateway's approval covers the model, and each owner's approval of a read-only account covers reading the data. The DPO is, for the one thing neither covers: the log Fiberly keeps of who asked what.
 
 | What | Who | How long | What they need |
 | --- | --- | --- | --- |
 | GCP project and GKE namespace, dev and prod | DevOps department | about 2 days | A request for the app |
-| Network: Entra ID through NAT, and a proxy rule if a source system is not reachable | DevOps department | about 3 days, longer if it needs a security procedure | The host, the port and why |
+| Network: an egress rule by name for Entra ID, and a proxy rule if a source system is not reachable | DevOps department | about 3 days, longer if it needs a security procedure | The host, the port and why |
 | Fiberly's service account on the internal AI gateway | Me, as the gateway's maintainer | under a minute, I create it myself | Nothing |
 | Read-only accounts on Trino and Pagesnap | The owner of each system | about 3 to 4 days, because it takes a meeting and the wait is for when they are free | A meeting: the service account and the tables it reads |
 | App registration in Entra ID, with the `Fiberly.Area` roles | The Entra ID team | 2 to 3 days at most; they are quick in practice | An e-mail with the app's name, its roles and its address; they create it and write back |
 | Prod deploy approval | Business owner of the tool | no wait: he has already approved it | A green pipeline on dev |
+| Purpose and retention of the request log | DPO | Unknown: not asked yet; it goes with the first dev deploy | What the log holds (operator, question, records read), why, and the retention I propose |
 
-The longest path is DevOps: the namespace first, then the network, about 5 days together. The accounts and the Entra ID registration run alongside it, so the first deploy to prod is about a week from the first request.
+The longest path is DevOps: the namespace first, then the network, about 5 days together. The accounts and the Entra ID registration run alongside it, so the first deploy to prod is about a week from the first request, as long as the DPO's answer on the log comes within that week. Until it does, the log is the one open condition before prod.

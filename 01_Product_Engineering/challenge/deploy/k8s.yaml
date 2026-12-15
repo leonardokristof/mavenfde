@@ -1,4 +1,5 @@
-# Fiberly on the company's GKE clusters. Placeholders in <> are filled per environment; no real hostnames here.
+# Fiberly on the company's GKE clusters. Not deployable as it stands: every placeholder in <> (hosts, address
+# ranges in CIDR form, IDs) is filled per environment by DevOps, and no real value belongs in this repo.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -136,10 +137,7 @@ spec:
         - ipBlock: { cidr: <pagesnap-mysql-cidr> }
       ports:
         - { port: 3306 }
-    # Entra ID's signing keys for the token check: the one public host Fiberly calls.
-    - to:
-        - ipBlock:
-            cidr: 0.0.0.0/0
-            except: ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"]
-      ports:
-        - { port: 443 }
+    # Nothing public is allowed here. Fiberly needs one public host, Entra ID, for the keys that check each token,
+    # but a NetworkPolicy matches addresses, not host names, and opening 0.0.0.0/0 on 443 would let it reach any
+    # public address. That one host gets a rule by name from DevOps (an FQDN egress policy or the NAT firewall),
+    # and until it exists the token check cannot fetch its keys, so the login fails closed.

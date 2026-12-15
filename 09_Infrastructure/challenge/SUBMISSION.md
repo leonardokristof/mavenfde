@@ -22,13 +22,13 @@ Who answered: me, from maintaining the internal AI gateway and from working with
 
 Four Week 1 answers were guesses and are replaced: GKE instead of Cloud Run or Azure, GCP only, secrets from CI variables, and the internal AI gateway as the model endpoint.
 
-The biggest difference from a normal new project: Security and the DPO are not on the map. The gateway already has its approval and Fiberly's model calls go through it, and the personal data Fiberly reads is covered by the read-only access each system's owner approves.
+The biggest difference from a normal new project: Security is not on the map. The gateway already has its approval and Fiberly's model calls go through it, and reading the personal data in the source systems is covered by the read-only access each system's owner approves. The DPO is on it, for the one thing neither approval covers: Fiberly's own log of who asked what, its purpose and how long it is kept. That is the one open condition before prod.
 
 ## The manifests
 
-One pod with a 1 GiB disk for the Week 7 log, so releases use `Recreate` and there is no PodDisruptionBudget. The model goes to the internal AI gateway with Fiberly's own service account key; the databases with a read-only password. Both come from masked CI variables. A default-deny NetworkPolicy lets in only the gateway's and monitoring's namespaces, and lets out DNS, the gateway, Trino, Pagesnap's MySQL and HTTPS to Entra ID.
+One pod with a 1 GiB disk for the Week 7 log, so releases use `Recreate` and there is no PodDisruptionBudget. The model goes to the internal AI gateway with Fiberly's own service account key; the databases with a read-only password. Both come from masked CI variables. A default-deny NetworkPolicy lets in only the gateway's and monitoring's namespaces, and lets out only DNS, the gateway, Trino and Pagesnap's MySQL. Entra ID, the one public host, is not opened in the manifest: a NetworkPolicy matches addresses, not names, and 0.0.0.0/0 on 443 would let Fiberly reach any public address, so that host gets a rule by name from DevOps and the login fails closed until it does. The manifest is a handover, not deployable as it stands: every value in `<>` is filled per environment.
 
-The pipeline has a secret scan, the manifest check, the access test and the eval gate before the build, and prod waits for the business owner's manual approval. `main.tf` is small on purpose: the clusters, the namespace and the network belong to DevOps, so the one resource that is ours is the image repository, which keeps the last ten tags for rollbacks.
+A merge request runs the checks that need no model: the secret scan, the manifest check, the access test and the login test. A version tag adds the eval gate, the build, a vulnerability scan that stops the release on HIGH or CRITICAL and keeps the SBOM, and the deploy; prod waits for the business owner's manual approval. The base image is pinned by digest. `main.tf` is small on purpose: the clusters, the namespace and the network belong to DevOps, so the one resource that is ours is the image repository, which keeps the last ten tags for rollbacks and clears the rest after 30 days. It pins the provider, keeps its state in a bucket, and passes `terraform fmt` and `validate`.
 
 Measured on my laptop, with the image under the manifest's limits (read-only root filesystem, UID 10001, all capabilities dropped): `/health` answered 5 s after start, 304 MiB at rest and 320 MiB after answering, and a lookup by ADM ID answered in 1.2 s. Writing to `/app` fails, as it should.
 
@@ -40,7 +40,7 @@ Three things this week found that the template would have shipped:
 
 ## Login and authorisation
 
-Every request now brings an Entra ID token, and `app.py` checks its signature, issuer, audience and expiry before anything runs. Tested with tokens signed by a local key: a valid one passes, and a wrong audience, an expired token and no token are refused. The operator's ID goes into the Week 7 log, and `why`, the endpoint Week 7 held back until there was a login, now explains the signed-in operator's own requests and nobody else's.
+Every request now brings an Entra ID token, and `app.py` checks its signature, issuer, audience and expiry before anything runs. [`use_case/evals/login.py`](../../use_case/evals/login.py) tests it with tokens signed by a key it makes, so no tenant is needed: one area, two areas, all areas, no role and an unknown role each give exactly the areas they name (none for the last two), and a token signed by another key, a wrong issuer, a wrong audience, an expired token and no token are all refused. In prod, where Fiberly reads the databases, the app serves only the records endpoint and `why`; the plain chat with the model and the nine invented Week 1 buildings stay on the laptop, and the test checks that too. Neither of them could reach the records anyway. The operator's ID goes into the Week 7 log, and `why`, the endpoint Week 7 held back until there was a login, now explains the signed-in operator's own requests and nobody else's.
 
 The token's roles decide what the operator may read. The area of a record is the city in its project name, and the search index is built from the allowed records only, so a record the operator may not read never takes a place in the ranking. `access.py`, with no model: 87 of 87 numbers of Osijek records are hidden from a Zadar operator and found by an Osijek one, and 0 of 44 searches for Osijek records return anything outside Zadar. It is a gate in `run.py` and a job in the pipeline.
 
@@ -56,6 +56,8 @@ The gate run with this week's code, `run.py --min-score 0.8` on 15 December: 106
 - 333 answered records have no project name, so no area, and an operator with an area role does not see them.
 - The code logs in to Trino with a user and no password, as the local mock needs. The real read-only account needs its login method added to `systems.py`.
 - The probe ran outside the company network, so what the cluster reaches is checked once Fiberly is on dev.
-- `python:3.12-slim` is pinned by tag, not digest. Vulnerability scanning and an SBOM come before prod.
+- Entra ID needs an egress rule by name from DevOps before the login works in the cluster.
+- The DPO has not been asked about the log's purpose and retention yet; it goes with the first dev deploy.
+- A rollback has not been tried. Before Week 9 the image did not start, so the first release has no working version to go back to; the second release tries it.
 - DLP on egress is unknown.
 - Placeholders in `<>` in the manifests (hosts, address ranges, the gateway's model name) are filled per environment.
