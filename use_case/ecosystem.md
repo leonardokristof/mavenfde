@@ -97,6 +97,14 @@ gap is worth chasing — it usually means a proxy nobody documented.
 | `python` is not on the PATH, only `python3` | macOS has no `python` alias by default | `uv run python` picks the interpreter itself |
 | Claude Code runs on a personal subscription, not the corporate gateway | Nothing goes through a company-controlled path, so the privacy settings are up to me | "Help improve Claude" switched off; local `.claude/settings.json` blocks reading `.env` and `use_case/data/` and turns off telemetry |
 
+### 2026-12-15, Week 9: the same probe from inside Fiberly's image
+
+Fiberly is not on dev yet, so the probe ran inside the Fiberly image on my personal laptop, with the manifest's limits (read-only filesystem, UID 10001, no capabilities). I added the two public hosts Fiberly could call: the model API on the course key and Entra ID's signing keys.
+
+**Verdict (probe):** 9/9 reachable. Open network, public CAs, no proxy.
+
+This says nothing about the cluster. My personal laptop is outside the company network, which is why everything answers, the same as in Week 1. The work laptop has no container runtime, so it cannot run the image. What the cluster reaches is the first thing to check once Fiberly is on dev: Entra ID through NAT, and the internal AI gateway, Trino and Pagesnap inside the network.
+
 ---
 
 ## Week 2 · local models
@@ -173,16 +181,16 @@ At work the teams that own the source systems are going to expose them as MCP se
 | 3 | Compute | Is there a GPU pool, and how do you get on it? | Fiberly needs none: the model is hosted behind the internal AI gateway. |
 | 4 | Compute | Who owns the cluster, and what is their intake process? | The DevOps department. A GCP project with admin rights for us and a GKE namespace take about 2 days. The Helm chart and the GitLab CI/CD are ours; network openings and service account roles we ask DevOps for. Databases belong to the DBA team. |
 | 5 | Images | Is there an internal registry? | A shared Artifact Registry for dev and prod, versions told apart by tag. Images are built by Cloud Build from CI. |
-| 6 | Images | Is there a base image you must start from? | No. Fiberly's Dockerfile uses `python:3.12-slim` by tag and copies `uv` from ghcr.io as `latest`. Both get pinned by digest before prod. |
+| 6 | Images | Is there a base image you must start from? | No. Fiberly's Dockerfile starts from `python:3.12-slim` by tag, which gets pinned by digest before prod. The `uv` it copies was `latest` and is now pinned to one version. |
 | 7 | Images | Does an image need scanning or signing before it can run? | A secret scan runs in every pipeline before the image is pushed. Vulnerability scanning and an SBOM come before prod. No signing; the platform does not ask for it. |
 | 8 | Identity | How do users authenticate? | Entra ID single sign-on, for the whole company and every system. |
-| 9 | Identity | Is SSO terminated before my app, or must I implement it? | Before it. Users sign in with Entra ID and every request reaches the app with an Entra token. The app checks the token itself (signature, issuer, audience, expiry) and takes the operator and the role from it. Fiberly does not check one yet. That comes first before prod, and it is what `why()` from Week 7 waits for. |
+| 9 | Identity | Is SSO terminated before my app, or must I implement it? | Before it. Users sign in with Entra ID and every request reaches the app with an Entra token. The app checks the token itself (signature, issuer, audience, expiry) and takes the operator and the roles from it. Fiberly does this since Week 9, in `app.py`, and the operator's areas decide which records it searches. It is switched on by the tenant and app registration IDs, and the app registration in Entra ID is still to be made. With the login in place, `why()` from Week 7 is now an endpoint that explains the signed-in operator's own requests. |
 | 10 | Identity | How does my app authenticate outward? | The model: through the internal AI gateway, with a service account of its own for Fiberly. The source systems: Trino and Pagesnap's MySQL with a read-only account, later the owners' MCP servers on the central MCP gateway. |
 | 11 | Identity | Is workload identity available, or is it secrets? | Workload identity, for GCP services. Fiberly calls none directly, so its credentials are secrets: the gateway key and the read-only database passwords. |
 | 12 | Identity | Is my service reachable except through the gateway? | No. A default-deny NetworkPolicy lets in only the gateway's namespace and monitoring. |
 | 13 | Secrets | Where do secrets live? | Masked GitLab CI variables, written into a Kubernetes secret at deploy time. Nothing in the image. |
 | 14 | Secrets | How are they injected, and how are they rotated? | As environment variables from that secret. No rotation: a new value is a new CI variable and a new deploy. |
-| 15 | Network | Can the app reach the internet? Via a proxy? | From the cluster, through Cloud NAT with a fixed address. Fiberly needs no public host: the gateway and the source systems are internal. The proxy, PAC file and corporate CA from Week 1 are the laptop's. |
+| 15 | Network | Can the app reach the internet? Via a proxy? | From the cluster, through Cloud NAT with a fixed address. Fiberly needs one public host, Entra ID, for the keys that check the token. The gateway and the source systems are internal. The proxy, PAC file and corporate CA from Week 1 are the laptop's. |
 | 16 | Network | What is on the egress allowlist, and who adds to it? | No allowlist per host: public HTTPS goes out through NAT. A firewall request for a new host takes about 3 days, longer if it needs a security procedure. |
 | 17 | Network | Which VPC or VNet, and what can it reach internally? | The clusters are in the company network, the same one as the systems Fiberly reads, so Trino, Pagesnap and the gateway are reachable from there. If one is not, it gets a proxy rule. |
 | 18 | Data | What classification may this app process? | Internal operational data with personal data in it: addresses, the names of responsible people, and in AAMS possibly customer details. |
@@ -195,7 +203,7 @@ At work the teams that own the source systems are going to expose them as MCP se
 | 25 | Legacy | What must this integrate with, and who owns it? | The building register, FIS, AAMS, the contact matrix and Pagesnap, through Trino and MySQL, later through their owners' MCP servers. Each system's team owns its system. |
 | 26 | Legacy | Is it real-time or batch? | Real-time. |
 | 27 | Process | Who approves a deployment? | Dev deploys from CI on its own. Prod waits for one manual approval from the business owner of the tool, who accepted that role. Changes on the cluster side go through DevOps. |
-| 28 | Process | What review is required, and how long does it take? | Code review, QA and the pipeline tests, including the eval gate, before every deploy. The model path needs no separate Security agreement: the internal AI gateway already has one, and Fiberly's model calls go through it. |
+| 28 | Process | What review is required, and how long does it take? | Code review, QA and the pipeline tests, including the eval gate, before every deploy. The model path needs no separate Security agreement: the internal AI gateway already has one, and Fiberly's model calls go through it. The personal data Fiberly reads is covered by the access each system's owner approves. |
 | 29 | Process | Who is on call for it once it is live? | Our team. The business side does not take it over. If a deploy fails or the cluster has a problem, the DevOps department handles the GKE side. |
 | 30 | Process | What is the rollback procedure? | Redeploy the previous image tag. One copy with `Recreate`; the log stays on its disk. |
 
@@ -204,3 +212,16 @@ At work the teams that own the source systems are going to expose them as MCP se
 | Model | Licence | Who signs |
 | --- | --- | --- |
 | `claude-haiku-5-5`, kept in Week 8, through the internal AI gateway on Vertex AI in the EU | A closed model under the provider's commercial terms through Google Cloud. No weights are downloaded. | Nobody new: the gateway's existing approval covers it. I set up Fiberly's service account on the gateway myself, as its maintainer. |
+
+**Checkpoint map**
+
+From today to the first prod deploy. Security and the DPO are not on it: the internal AI gateway's approval covers the model, and the owners' approval of each read-only account covers the data.
+
+| What | Who | How long | What they need |
+| --- | --- | --- | --- |
+| GCP project and GKE namespace, dev and prod | DevOps department | about 2 days | A request for the app |
+| Network: Entra ID through NAT, and a proxy rule if a source system is not reachable | DevOps department | about 3 days, longer if it needs a security procedure | The host, the port and why |
+| Fiberly's service account on the internal AI gateway | Me, as the gateway's maintainer | TODO(time) | Nothing |
+| Read-only accounts on Trino and Pagesnap | The owner of each system | TODO(time) | The service account and the tables it reads |
+| App registration in Entra ID, with the `Fiberly.Area` roles | The Entra ID owners | TODO(time) | The app's name, its roles and its address |
+| Prod deploy approval | Business owner of the tool | TODO(time) | A green pipeline on dev |

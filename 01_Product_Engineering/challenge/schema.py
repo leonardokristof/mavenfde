@@ -38,6 +38,9 @@ class Request(BaseModel):
     operator_id: str | None = Field(
         default=None, description="Who asked, from the login, not typed by the operator"
     )
+    areas: list[str] | None = Field(
+        default=None, description="The areas the operator may read, from the login's roles; None with no login"
+    )
 
 
 class OpenRequest(BaseModel):

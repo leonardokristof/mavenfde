@@ -4,7 +4,8 @@
 FROM python:3.12-slim
 
 # uv installs dependencies fast and is already how we run things locally.
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+# Pinned, Week 9: `latest` means the build next month is not the build that was tested.
+COPY --from=ghcr.io/astral-sh/uv:0.12.23 /uv /usr/local/bin/uv
 
 WORKDIR /app
 
@@ -24,7 +25,8 @@ COPY guardrails/ ./guardrails/
 COPY frontend/ ./frontend/
 
 # Don't run as root. Your security review will ask about this.
-RUN useradd --create-home appuser
+# UID 10001, the one the Kubernetes manifest runs as.
+RUN useradd --create-home --uid 10001 appuser
 USER appuser
 
 EXPOSE 7860
@@ -32,6 +34,8 @@ EXPOSE 7860
 # The records are mounted at run time, never copied in, the same rule as the key:
 #   docker run -v <path>/synthetic_sonnet.jsonl:/data/corpus.jsonl:ro ...
 ENV CORPUS_PATH=/data/corpus.jsonl
+# The Week 7 log is the one thing Fiberly writes, so it goes on a volume (a disk in the cluster), never in the image.
+ENV EPISODES_PATH=/log/episodes.db
 # Or from the systems themselves, the Week 5 containers, by joining their network:
 #   docker run --network databases_default -e FIBERLY_SOURCE=databases -e TRINO_HOST=trino -e TRINO_PORT=8080 \
 #     -e PAGESNAP_HOST=mysql -e PAGESNAP_PORT=3306 ...

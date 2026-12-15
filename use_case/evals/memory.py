@@ -27,7 +27,7 @@ def run() -> dict[str, tuple[bool, str]]:
 
     # The observer: what Fiberly was actually handed, kept apart from what the episode says it saw.
     def ask(operator: str, record: dict) -> tuple[int, float]:
-        fiberly._records_for = lambda lookup: seen.append(record) or [record]
+        fiberly._records_for = lambda lookup, areas=None: seen.append(record) or [record]
         calls.clear()
         started = time.perf_counter()
         outcomes.append(fiberly.solve_from_records(Request(message=question, operator_id=operator)).outcome)
