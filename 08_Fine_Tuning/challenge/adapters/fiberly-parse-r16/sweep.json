@@ -1,0 +1,69 @@
+{
+  "base": "Qwen/Qwen3-1.7B",
+  "gpu": "Tesla T4",
+  "train_rows": 1443,
+  "heldout_rows": 159,
+  "sweep": [
+    {
+      "rank": 2,
+      "rows": 600,
+      "train_loss": 0.077,
+      "train_seconds": 477,
+      "exact": 0.4528,
+      "routing": 0.5975,
+      "unreadable": 1,
+      "eval_seconds": 108
+    },
+    {
+      "rank": 4,
+      "rows": 600,
+      "train_loss": 0.0661,
+      "train_seconds": 534,
+      "exact": 0.4654,
+      "routing": 0.6415,
+      "unreadable": 1,
+      "eval_seconds": 107
+    },
+    {
+      "rank": 8,
+      "rows": 600,
+      "train_loss": 0.0562,
+      "train_seconds": 531,
+      "exact": 0.4843,
+      "routing": 0.6667,
+      "unreadable": 0,
+      "eval_seconds": 103
+    },
+    {
+      "rank": 16,
+      "rows": 600,
+      "train_loss": 0.0492,
+      "train_seconds": 534,
+      "exact": 0.5535,
+      "routing": 0.7296,
+      "unreadable": 0,
+      "eval_seconds": 103
+    }
+  ],
+  "chosen_rank": 16,
+  "chosen_because": "none passed, the best one",
+  "final": {
+    "rank": 16,
+    "rows": 1443,
+    "train_loss": 0.0289,
+    "train_seconds": 1277,
+    "exact": 0.6541,
+    "routing": 0.8113,
+    "unreadable": 0,
+    "eval_seconds": 103
+  },
+  "gguf": [
+    ".cache",
+    "chat_template.jinja",
+    "config.json",
+    "generation_config.json",
+    "model.safetensors",
+    "tokenizer.json",
+    "tokenizer_config.json"
+  ]
+}

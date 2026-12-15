@@ -22,6 +22,12 @@ from litellm import completion, token_counter
 MODEL = os.getenv("LLM_MODEL", "gpt-4.1-mini")
 API_BASE = os.getenv("LLM_API_BASE")  # only needed for self-hosted / gateway endpoints
 EXTRA_HEADERS = json.loads(os.getenv("LLM_EXTRA_HEADERS") or "{}")
+# Week 8: provider switches like Ollama's {"think": false} go through the environment too, so the code stays the same.
+EXTRA_ARGS = json.loads(os.getenv("LLM_EXTRA_ARGS") or "{}")
+# Week 8: the parser can run on its own model (the fine-tune) while the answers stay on LLM_MODEL.
+# Only the parser sends a schema, so that is how a call is told apart.
+PARSE_MODEL = os.getenv("LLM_PARSE_MODEL")
+PARSE_ARGS = json.loads(os.getenv("LLM_PARSE_EXTRA_ARGS") or "{}")
 
 SYSTEM_PROMPT = os.getenv(
     "SYSTEM_PROMPT",
@@ -59,8 +65,9 @@ def count_tokens(message: str, history: list[dict] | None = None) -> int:
 def complete(system: str, messages: list[dict], max_tokens: int = 2000, schema: dict | None = None) -> tuple[str, dict]:
     """One call without streaming. Returns the text, the token counts the provider reported and the price in $.
     With a schema the provider can only return JSON that fits it (Anthropic structured output, Ollama's format)."""
+    model, extra = (PARSE_MODEL, PARSE_ARGS) if schema and PARSE_MODEL else (MODEL, EXTRA_ARGS)
     kwargs = {
-        "model": MODEL,
+        "model": model,
         "messages": [{"role": "system", "content": system}, *messages],
         "max_tokens": max_tokens,
         "timeout": 60,
@@ -72,7 +79,7 @@ def complete(system: str, messages: list[dict], max_tokens: int = 2000, schema: 
     if EXTRA_HEADERS:
         kwargs["extra_headers"] = EXTRA_HEADERS
 
-    response = completion(**kwargs)
+    response = completion(**kwargs, **extra)
     usage = {"in": response.usage.prompt_tokens, "out": response.usage.completion_tokens,
              "usd": response._hidden_params.get("response_cost") or 0.0}
     return response.choices[0].message.content or "", usage

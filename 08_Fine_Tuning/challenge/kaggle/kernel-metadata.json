@@ -1,0 +1,1 @@
+{"id": "leonardokristof/fiberly-parse-lora", "title": "fiberly-parse-lora", "code_file": "train_parse.py", "language": "python", "kernel_type": "script", "is_private": true, "enable_gpu": true, "enable_internet": true, "dataset_sources": ["leonardokristof/fiberly-parse"], "competition_sources": [], "kernel_sources": []}

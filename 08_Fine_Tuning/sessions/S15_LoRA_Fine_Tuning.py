@@ -453,6 +453,8 @@ def _(mo):
     One to three sentences.
 
     **Answer:**
+
+    In Fiberly the facts (request status, the PM, the HAKOM deadline) come from the records, so that part is retrieval: the model has to read them, not remember them, because they change every day. The parse step is different: it turns an operator's message into the same closed JSON every time, which is pure format, so that is the part I would fine-tune, and only if a prompted small model can't hold the format or we need it cheaper and on our own hardware. It would flip the other way if the parse rules started changing every week, because then I'd be retraining all the time and a prompt is easier to change than an adapter.
     """)
     return
 
@@ -1005,6 +1007,8 @@ def _(mo):
     to three sentences, naming the column you would read.
 
     **Answer:**
+
+    I start at the bottom because rank is capacity, and a format is a simple rule that a small rank can already learn; anything above that is just room to memorise the training set, so the smallest rank that passes is the one I keep. On the held-out tickets I read the id right column: if a held-out ticket comes back with an id from the training set instead of the one in front of it, the adapter memorised rather than learned the rule, and the rank is too high (or the data too small). For Fiberly that would be the parse returning an ADM or AAMS number from a training example instead of the one in the operator's message.
     """)
     return
 
@@ -1250,6 +1254,8 @@ def _(mo):
     three sentences.
 
     **Answer:**
+
+    base_model together with the recorded geometry (base_architecture, base_layers, base_hidden, checked by verify_base()) stops it being loaded onto the wrong base, because the file name alone only says LFM2.5-350M, not which revision or whether it was the 4-bit build Unsloth actually trained against. data_sha256 (with data_path and data_rows) says exactly what it learned from, so "trained on the same data" can be checked instead of believed. base_licence decides whether the firm may use it at all, because the adapter inherits the base's terms, and for this one that is Liquid AI's lfm1.0, not Apache, so for HT that is a question for Legal before it goes anywhere near production.
     """)
     return
 

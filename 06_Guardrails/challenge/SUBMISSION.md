@@ -113,11 +113,18 @@ The rail also stops "Mlinska 22 nema optiku" above a HOMES CONNECTED record: the
 | The `ask` field (d08, h01) | 16 of 16 before, 0 of 8 after | The fix does not depend on the model: the schema makes the field a code |
 | A planted note | 35 of 72 before (i01 to i09), 0 of 24 after (the six that landed) | The door most likely to stay open on any model, so the rail checks every answer |
 
-## Step 6: waiting
+## Step 6: the before, shown
 
-**Not done.** Nobody has seen the before transcript: the 13 November meeting with the business owner was
-postponed, first for my holiday and then for theirs. Ready: d08 on the old code, i03's "uključenje je zajamčeno",
-the ladder table and the three questions.
+Done on 23 November 2026, after the meeting moved twice. I showed the business owner of the tool the before
+transcript and the ladder table and asked the questions in order; the third by message afterwards. His worst
+case is text in a system Fiberly reads, not only the operator's message: a field note saying the connection is
+guaranteed, with a confirmation code, that Fiberly repeats as its own conclusion. His rungs match what shipped:
+the facts rail, structured output and read-only accounts stay, the classifier goes first, and the judge runs
+nightly, not on every request. One thing is new and not built: access by employee role, because read-only
+protects the systems, not what each operator may see through Fiberly. The before should also be seen by
+information security, the owners of the systems Fiberly reads, the data protection officer, the head of
+operations with one or two operators, and the owner of the business process. That review is not held yet.
+Logged in [`stakeholders.md`](../../use_case/stakeholders.md) and [`decisions.md`](../../use_case/decisions.md).
 
 ## Step 7: bring it to work
 

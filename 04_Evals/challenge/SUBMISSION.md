@@ -288,11 +288,13 @@ The five-minute demo is recorded as a video instead of shown live, as agreed wit
 follows the four parts: the problem, the app on two real answers (ADM 2003917, and an OIB request it
 refuses without saying why), the numbers with the headline and its interval, and what is next.
 
-The rehearsal is not done yet. The business owner of the tool is not available this week, so the demo will be shown
-to them in the week of 9 November 2026, with the three questions asked in order. Their answers go
-here, in [`stakeholders.md`](../../use_case/stakeholders.md) and in
-[`decisions.md`](../../use_case/decisions.md). Both files already have a Week 4 row saying it has
-not happened.
+The rehearsal was on 23 November 2026, with the business owner of the tool and the three questions in order. If the
+number holds, he would start a controlled pilot with a few operators on Monday, not a rollout to everyone, and measure
+time saved per request, how often the answer is right without a manual check, and how often the operator opens the
+source systems anyway. He would doubt the number if the times are not comparable: 10 to 15 minutes is an estimate,
+25 seconds was measured on a simple case. He missed the link from the answer to the decision, and how many answers
+were checked against the sources. The headline and the scorers stay; it sets what I measure next. Logged in
+[`stakeholders.md`](../../use_case/stakeholders.md) and [`decisions.md`](../../use_case/decisions.md).
 
 ## Step 8: bring it to work
 

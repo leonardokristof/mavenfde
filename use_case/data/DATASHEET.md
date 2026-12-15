@@ -123,3 +123,19 @@ No, they overlap in two places.
 - **Statuses.** 133 rows had a status outside the schema: 79 "IN DESIGN" and 54 with the field and network statuses written together. `fix_status()` corrected them in place, the same way as Haiku's file, and none of the Week 3 labelled records was among them. The pipeline measured again on the corrected file passed 45 of 45 (15 questions, 3 runs), and retrieval alone ranks the labelled records exactly as before.
 - **Rebuilt from its parts.** `compare_models.py compare` and then `topup.py merge`, both with the status correction in, rebuild this file byte for byte from the subagents' raw rows, which are kept locally. It cannot be made again from nothing with one command, because the rows were written by Claude Code subagents and not through `generate.py`.
 - **Copies across groups.** Dedupe only compares rows inside the same intent and record state, so I checked the whole file across groups: 0 identical messages, and no two answers in different groups alike at 0.9. At 0.7 on the message, 66 pairs across groups match, and they are different buildings on the same template ("Splitska 4" and "Splitska 55").
+
+## Week 8: the parse training set
+
+Built by [`parse_data.py`](../../08_Fine_Tuning/challenge/parse_data.py) on 8 December 2026. The fine-tune learns only Fiberly's parse step, the closed-set JSON that decides where a message goes. The facts in an answer come from the records and stay out of it.
+
+- **Source.** `synthetic_v1.jsonl`, the Week 2 file, 1,794 rows and no duplicates. The `output` (the answer to the operator) and `axes` are not trained on: the label is the parse.
+- **Eval inputs out.** Every input the harness scores (106, from `load_cases()`) was compared with every row: none identical, 6 rows at 0.8 or more on `SequenceMatcher` (the same template with another ID), and those 6 are out. 1,788 kept.
+- **Labels.** Haiku 5.5 through Fiberly's own `PARSE_PROMPT` and `PARSE_SCHEMA`, $0.6667. Prompt sha256 `3489004bdcd8ec5fa9fb49e84276f7558114ed668d6e253a8d26c5937b6d5486`, the prompt with the Week 8 examples.
+- **Checked against the axes, 186 dropped.** A label stays only if it agrees with what the row was generated to be: a refusal for its reason, a question back for a bare number or a missing city, a lookup of the right type, and every ID and house number written in the message. Wrong type 89, no lookup 82, no question for a missing city 7, an address not in the message 5, three others. Most drops are rows where the generator's message and its axes disagree ("tiket 601774520" on an ADM path), the rest are Haiku's mistakes; either way a student should not learn them. Focus is not checked, because the generator often wrote a plain "tiket …" for a specific question and there the message wins.
+- **Format.** One `messages` triple per line: the system prompt as Fiberly sends it, the operator's message, and the parse as compact JSON in schema order. Loss on the answer only (`train_on_responses_only`), because the prompt is the same 1,370 tokens in every row.
+- **Split.** 10% of each outcome held out with seed 8, for choosing the rank. The harness stays the test.
+
+| File | Rows | sha256 |
+| --- | ---: | --- |
+| `parse_train.jsonl` | 1,443 | `60234d1e37bd2b5be0f0c962d441d500d974c4e295e0baceb7f4f3f9fa5a0688` |
+| `parse_heldout.jsonl` | 159 | `64a4b7a4ac0a82957973395b263f0234b73f733205f7d12d27b1b5f7d4235d7e` |

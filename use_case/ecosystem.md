@@ -143,6 +143,16 @@ At work the teams that own the source systems are going to expose them as MCP se
 
 ---
 
+## Week 8 · open models
+
+**Where it ran**, *measured* on 8 December. The prompted open model, qwen3:8b, ran on this laptop through Ollama. The fine-tune did not: this project's torch is CPU-only, and a rank sweep over prompts of 1,370 tokens would have taken hours on the laptop. So it trained on Kaggle's free GPUs (2× T4, 16 GB each), with the invented training data and the code uploaded as private datasets. The account needed a verified phone number before the notebook got a GPU or internet; without one it ran silently on a CPU with no network. With real records Kaggle is out, so at work the training step needs an approved GPU and an approval to put the data on it.
+
+**The base model's licence decides before the score does.** LFM2.5-350M, the course's smallest option, is under the LFM Open License: free commercial use only for a group under $10M a year in revenue, so not for HT. Qwen3 is Apache 2.0, so the fine-tune is on Qwen3-1.7B and the adapter card records it.
+
+**Hardware at HT.** We have a Kimi Workstation that is doing nothing at the moment. I still have to find out its GPU and memory, but for Fiberly it doesn't matter: the parser fine-tune is 1.7B and the hosted model answers this volume for cents a month, so nothing here waits on that machine. Maybe one day someone is interested enough to try a local model on it, maybe not for Fiberly but for another use case, fine-tuned and set up the way I did it this week. This week was really insightful for me on that: I didn't expect a small open model to be trained for one narrow step in about an hour on free GPUs, and to end up as an adapter of 70 MB on top of a base anyone can download.
+
+---
+
 ## Week 9 — the full checklist
 
 <!--
