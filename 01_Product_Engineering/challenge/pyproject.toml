@@ -10,4 +10,5 @@ dependencies = [
     "trino>=0.333",   # FIBERLY_SOURCE=databases: the register and the warehouse, through Trino
     "pymysql>=1.1",   # and Pagesnap, straight from MySQL
     "nemoguardrails>=0.24",
+    "pyjwt[crypto]>=2.10",   # Week 9: the Entra ID token on every request
 ]

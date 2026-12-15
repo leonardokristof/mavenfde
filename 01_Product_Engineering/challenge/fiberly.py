@@ -477,15 +477,15 @@ def _house_after(head: str, street: str) -> tuple[str, str] | None:
     return _split_number(f"{m[1]}/{m[2] or ''}") if q and m else None
 
 
-def _records_for(lookup: dict) -> list[dict]:
+def _records_for(lookup: dict, areas: frozenset | None = None) -> list[dict]:
     if os.getenv("FIBERLY_SOURCE") == "databases":
         import systems
-        return systems.records_for(lookup)
+        return [r for r in systems.records_for(lookup) if records.allowed(r, areas)]  # exact lookups, nothing ranks
     if lookup.get("type") in ("adm", "aams"):
-        return records.by_number(str(lookup.get("number", "")).strip())
+        return records.by_number(str(lookup.get("number", "")).strip(), areas)
     house = _split_number(str(lookup.get("house_number", "")))
     query = " ".join(str(lookup.get(key, "")) for key in ("street", "house_number", "city"))
-    heads = [(r, r["output"].split("\n")[0].split(":")[0]) for r in records.search(query, 20)]
+    heads = [(r, r["output"].split("\n")[0].split(":")[0]) for r in records.search(query, 20, areas)]
     return [r for r, head in heads if house[0] and _house_after(head, lookup.get("street", "")) == house
             and _mentions(head, lookup.get("city", ""))][:4]
 
@@ -515,7 +515,8 @@ def solve_from_records(request: Request, usage: dict | None = None) -> Response:
             found, missing = [], []
             for lookup in parsed["lookups"]:
                 usage["lookups"] += 1
-                hits = _records_for(_typed_suffix_only(lookup, typed) if lookup.get("type") == "address" else lookup)
+                hits = _records_for(_typed_suffix_only(lookup, typed) if lookup.get("type") == "address" else lookup,
+                                    frozenset(request.areas) if request.areas is not None else None)
                 found += [r for r in hits if r not in found]
                 if not hits:
                     missing.append(_not_found(lookup, typed))

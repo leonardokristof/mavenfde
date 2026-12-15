@@ -1,0 +1,143 @@
+# Fiberly on the company's GKE clusters. Not deployable as it stands: every placeholder in <> (hosts, address
+# ranges in CIDR form, IDs) is filled per environment by DevOps, and no real value belongs in this repo.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: fiberly
+automountServiceAccountToken: false   # Fiberly never talks to the Kubernetes API
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: fiberly-log
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 1Gi                     # the Week 7 log: one row per request, about 11 a day in the pilot
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fiberly
+spec:
+  replicas: 1                          # one pod: the log is a SQLite file on a disk only one pod can mount
+  strategy:
+    type: Recreate                     # the new pod cannot mount the disk until the old one is gone
+  selector:
+    matchLabels: { app: fiberly }
+  template:
+    metadata:
+      labels: { app: fiberly }
+    spec:
+      serviceAccountName: fiberly
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001               # the UID the Dockerfile creates
+        fsGroup: 10001                 # so the log disk is writable by that user
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: app
+          image: <region>-docker.pkg.dev/<project>/<repo>/fiberly:1.0.0
+          ports:
+            - containerPort: 7860
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          env:
+            # The model, through the internal AI gateway (Vertex AI underneath, EU only), with Fiberly's own service account.
+            - { name: LLM_MODEL, value: "openai/<gateway-name-for-claude-haiku-5-5>" }
+            - { name: LLM_API_BASE, value: "<internal-ai-gateway-url>" }
+            # The systems, read directly until their owners publish MCP servers on the central gateway.
+            - { name: FIBERLY_SOURCE, value: "databases" }
+            - { name: TRINO_HOST, value: "<trino-host>" }
+            - { name: TRINO_PORT, value: "<trino-port>" }
+            - { name: PAGESNAP_HOST, value: "<pagesnap-mysql-host>" }
+            - { name: PAGESNAP_PORT, value: "3306" }
+            - { name: PAGESNAP_USER, value: "fiberly_ro" }
+            # The login: every request brings an Entra ID token, checked in app.py.
+            - { name: ENTRA_TENANT_ID, value: "<tenant-id>" }
+            - { name: ENTRA_CLIENT_ID, value: "<fiberly-app-registration-id>" }
+            - { name: EPISODES_PATH, value: "/log/episodes.db" }
+            - { name: HOME, value: "/tmp" }
+            - { name: SSL_CERT_FILE, value: "/certs/ca-bundle.crt" }
+            # Two calls out nobody asks for: Gradio's usage analytics and LiteLLM's price list from GitHub.
+            - { name: GRADIO_ANALYTICS_ENABLED, value: "False" }
+            - { name: LITELLM_LOCAL_MODEL_COST_MAP, value: "True" }
+          envFrom:
+            - secretRef: { name: fiberly-secrets }   # OPENAI_API_KEY (the gateway key), PAGESNAP_PASSWORD
+          resources:
+            requests: { cpu: "250m", memory: "512Mi" }   # measured: 304 MiB at rest, 320 MiB after requests
+            limits:   { cpu: "1000m", memory: "1Gi" }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: log, mountPath: /log }
+            - { name: ca, mountPath: /certs, readOnly: true }
+          readinessProbe:                      # ready for traffic?
+            httpGet: { path: /health, port: 7860 }
+            initialDelaySeconds: 5             # measured: /health answered 5 s after start
+            periodSeconds: 10
+          livenessProbe:                       # still alive?
+            httpGet: { path: /health, port: 7860 }
+            initialDelaySeconds: 30
+            periodSeconds: 20
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: log
+          persistentVolumeClaim: { claimName: fiberly-log }
+        - name: ca
+          configMap: { name: ca-bundle }       # public CAs plus the internal one
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fiberly
+spec:
+  selector: { app: fiberly }
+  ports:
+    - port: 80
+      targetPort: 7860
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: fiberly
+spec:
+  podSelector:
+    matchLabels: { app: fiberly }
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: <gateway-namespace> }
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: <monitoring-namespace> }
+      ports:
+        - { port: 7860 }
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+      ports:
+        - { port: 53, protocol: UDP }
+        - { port: 53, protocol: TCP }
+    # The internal AI gateway, Trino and Pagesnap's MySQL: internal, in the same network as the clusters.
+    - to:
+        - ipBlock: { cidr: <internal-ai-gateway-cidr> }
+      ports:
+        - { port: 443 }
+    - to:
+        - ipBlock: { cidr: <trino-cidr> }
+      ports:
+        - { port: <trino-port> }
+    - to:
+        - ipBlock: { cidr: <pagesnap-mysql-cidr> }
+      ports:
+        - { port: 3306 }
+    # Nothing public is allowed here. Fiberly needs one public host, Entra ID, for the keys that check each token,
+    # but a NetworkPolicy matches addresses, not host names, and opening 0.0.0.0/0 on 443 would let it reach any
+    # public address. That one host gets a rule by name from DevOps (an FQDN egress policy or the NAT firewall),
+    # and until it exists the token check cannot fetch its keys, so the login fails closed.

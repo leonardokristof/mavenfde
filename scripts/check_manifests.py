@@ -28,11 +28,16 @@ for stream in (sys.stdout, sys.stderr):
 ROOT = Path(__file__).resolve().parent.parent
 OK, BAD = "✓", "✗"
 
-SOURCES = [ROOT / "09_Infrastructure/sessions/S1_From_Container_to_Cluster.py"]
+# Week 9 fix: the session was renamed S17, so this checked nothing and passed ("0 manifest block(s)").
+# My own app's manifest is checked too, since it is the one that would ship.
+SOURCES = [ROOT / "09_Infrastructure/sessions/S17_From_Container_to_Cluster.py",
+           ROOT / "01_Product_Engineering/challenge/deploy/k8s.yaml"]
 
 
 def extract(path: Path) -> list[tuple[str, str]]:
-    """Every `NAME = dedent(\"\"\"...\"\"\")` block that looks like Kubernetes YAML."""
+    """Every `NAME = dedent(\"\"\"...\"\"\")` block that looks like Kubernetes YAML, or a whole .yaml file."""
+    if path.suffix == ".yaml":
+        return [(path.name, path.read_text("utf-8"))]
     out = []
     for match in re.finditer(r'(\w+) = dedent\("""(.*?)"""\)', path.read_text("utf-8"), re.S):
         body = dedent(match.group(2)).strip()

@@ -12,6 +12,7 @@
 > | 6 · Guardrails | ✅ submitted, Step 6 held on 23 November | [Submission](06_Guardrails/challenge/SUBMISSION.md) · [Attacks](use_case/evals/attacks.jsonl) · [Rails](01_Product_Engineering/challenge/guardrails/) · [Ladder](use_case/decisions.md#week-6--the-ladder) |
 > | 7 · Memory | ✅ submitted, Share waiting for a colleague's answer | [Submission](07_Memory/challenge/SUBMISSION.md) · [Memory tests](use_case/evals/memory.py) · [Decisions](use_case/decisions.md) |
 > | 8 · Fine-tuning | ✅ submitted: the fine-tune does not pass, the prompted open model comes within 3 cases | [Submission](08_Fine_Tuning/challenge/SUBMISSION.md) · [Adapter card](08_Fine_Tuning/challenge/adapters/fiberly-parse-r16/card.json) · [Training data](08_Fine_Tuning/challenge/parse_data.py) · [Decisions](use_case/decisions.md#week-8--what-ships) |
+> | 9 · Infrastructure | ✅ submitted | [Submission](09_Infrastructure/challenge/SUBMISSION.md) · [Checklist and map](use_case/ecosystem.md#week-9--the-full-checklist) · [Manifests](01_Product_Engineering/challenge/deploy/) · [Handover](use_case/deployment.md) · [Data flow](use_case/dataflow.md) |
 
 ---
 

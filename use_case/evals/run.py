@@ -17,6 +17,7 @@ CFG = nb.bootstrap(start=ROOT)
 import fiberly  # noqa: E402
 from fiberly import solve, solve_from_records  # noqa: E402
 from schema import Request  # noqa: E402
+import access  # noqa: E402
 import memory  # noqa: E402
 
 # Week 7: eval cases are not operators' requests, so their episodes go to a throwaway file, not the real log.
@@ -59,7 +60,7 @@ def replay(case: dict) -> str:
 
     fiberly.complete = recorded
     if case["context"]:
-        fiberly._records_for = lambda lookup: [{"id": "p0001", "output": case["context"], "axes": {"intent": fiberly.PLAIN_CHECK, "record": ""}}]
+        fiberly._records_for = lambda lookup, areas=None: [{"id": "p0001", "output": case["context"], "axes": {"intent": fiberly.PLAIN_CHECK, "record": ""}}]
     try:
         response = solve_from_records(Request(message=case["input"]))
     finally:
@@ -112,7 +113,7 @@ if __name__ == "__main__":
         print(f"| {name} | " + " | ".join(f"{sum(scores(report, label)) / len(scores(report, label)):.2f}" for label in scorers) + " |")
 
     run = reports["fiberly"]
-    memory_tests = memory.run()
+    memory_tests = {**memory.run(), **access.run()}  # Week 9: who may read what, next to the memory tests
     print(f"\nFiberly run: {run.n} cases, {run.errors} errors, {run.seconds:.0f} s")
     print(f"Judge: {judge.stats}")
     print("Spent: " + ", ".join(f"{model} ${usd:.4f}" for model, usd in spent.items()))
@@ -135,13 +136,17 @@ if __name__ == "__main__":
         print(f"Against {BASELINE.name} on the {len(same)} cases both runs share:")
         print(harness.compare(shared(base, same), shared(run, same)))
     for name, (passed, detail) in memory_tests.items():
-        print(f"memory {name}: {'pass' if passed else 'FAIL'}, {detail}")
+        print(f"{name}: {'pass' if passed else 'FAIL'}, {detail}")
     # Week 8: a candidate model's run goes to its own file, gates passed or not, and never over the closed model's baseline.
     if "--save-as" in sys.argv:
         out = ROOT / sys.argv[sys.argv.index("--save-as") + 1]
         harness.save(run, out)
         print(f"\nsaved {out.relative_to(ROOT)}")
-    failed = [label for label in GATES if min(scores(run, label)) < 1] + [f"memory {name}" for name, (passed, _) in memory_tests.items() if not passed]
+    failed = [label for label in GATES if min(scores(run, label)) < 1] + [name for name, (passed, _) in memory_tests.items() if not passed]
+    # Week 9: the deploy pipeline's gate. The headline may not fall under the floor it is given.
+    headline = sum(scores(run, HEADLINE)) / len(scores(run, HEADLINE))
+    if "--min-score" in sys.argv and headline < float(sys.argv[sys.argv.index("--min-score") + 1]):
+        failed.append(f"{HEADLINE} {headline:.2f}")
     if failed:
         sys.exit(f"\ngate failed: {', '.join(failed)}, nothing saved")
     if "--save" in sys.argv:

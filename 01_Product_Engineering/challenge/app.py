@@ -8,11 +8,13 @@ split is the point: the API is the product, the UI is disposable.
 import os
 from pathlib import Path
 
+import gradio as gr
+import jwt
 from fastapi.responses import HTMLResponse
 from gradio import Server
 
 import records
-from fiberly import solve, solve_from_records
+from fiberly import solve, solve_from_records, why
 from llm import stream_reply
 from schema import Request
 
@@ -20,31 +22,58 @@ app = Server()
 
 FRONTEND = Path(__file__).parent / "frontend" / "index.html"
 
+# Week 9: Entra ID signs the operator in before the app, and every request brings its token. With no tenant set,
+# as on a laptop, there is no login: nobody is named and every area is open.
+TENANT = os.getenv("ENTRA_TENANT_ID")
+KEYS = jwt.PyJWKClient(f"https://login.microsoftonline.com/{TENANT}/discovery/v2.0/keys") if TENANT else None
+
+
+def operator(request: gr.Request | None) -> tuple[str | None, list[str] | None]:
+    """Who asks and which areas they may read, from the token's object ID and app roles. A bad token raises."""
+    if not TENANT:
+        return None, None
+    token = ((request.headers.get("authorization") if request else None) or "").removeprefix("Bearer ")
+    claims = jwt.decode(token, KEYS.get_signing_key_from_jwt(token).key, algorithms=["RS256"],
+                        audience=os.environ["ENTRA_CLIENT_ID"], issuer=f"https://login.microsoftonline.com/{TENANT}/v2.0")
+    roles = claims.get("roles", [])
+    areas = None if "Fiberly.All" in roles else [r.removeprefix("Fiberly.Area.") for r in roles if r.startswith("Fiberly.Area.")]
+    return claims["oid"], areas
+
 
 # --- The API -----------------------------------------------------------------
 # The `-> str` return annotation is REQUIRED. Without it Gradio infers zero
 # output components and silently returns nothing. Ask us how we know.
 
 
-@app.api(name="chat")
-def chat(message: str, history: list | None = None) -> str:
+# Week 9: in prod, where Fiberly reads the databases, only the records endpoint and why() are served. The plain chat
+# with the model and the nine invented Week 1 buildings stay on the laptop.
+DEMO = os.getenv("FIBERLY_SOURCE") != "databases"
+
+
+def chat(message: str, history: list | None = None, request: gr.Request = None) -> str:
     """Stream a reply to one user message."""
+    operator(request)
     yield from stream_reply(message, history)
 
 
-@app.api(name="answer_fibre_question")
-def answer_fibre_question(message: str, history: list | None = None) -> str:
+def answer_fibre_question(message: str, history: list | None = None, request: gr.Request = None) -> str:
     """Answer an operator's question about fibre at an address, an ADM ID or an AAMS request number.
 
     Returns the Response from schema.py as JSON: the outcome (answered, needs
     clarification, not found, out of scope, error), the Croatian answer, the
     buildings found and at most one next step.
     """
+    operator(request)
     return solve(Request(message=message, history=history or [])).model_dump_json()
 
 
+if DEMO:
+    app.api(chat, name="chat")
+    app.api(answer_fibre_question, name="answer_fibre_question")
+
+
 @app.api(name="answer_from_records")
-def answer_from_records(message: str, history: list | None = None) -> str:
+def answer_from_records(message: str, history: list | None = None, request: gr.Request = None) -> str:
     """Answer an operator's fibre question from the FTTH records, and name the records it used.
 
     message is the operator's text as typed: an ADM ID, an AAMS or card number, or an address
@@ -58,7 +87,16 @@ def answer_from_records(message: str, history: list | None = None) -> str:
     A field no record holds, such as acquisition or the project phase, comes back as not
     recorded, never inferred. buildings stays empty: the records are text, and sources names them.
     """
-    return solve_from_records(Request(message=message, history=history or [])).model_dump_json()
+    who, areas = operator(request)
+    return solve_from_records(Request(message=message, history=history or [], operator_id=who, areas=areas)).model_dump_json()
+
+
+@app.api(name="why")
+def explain(at: str = "9999", request: gr.Request = None) -> str:
+    """Why Fiberly answered the signed-in operator's last request before `at` (ISO time) as it did: what was asked,
+    what it looked up and which records came back, from the log Fiberly writes, with no model call."""
+    who, _ = operator(request)
+    return why(who, at) if who else "Bez prijave nema objašnjenja: zapis se veže uz operatera."
 
 
 # --- The frontend ------------------------------------------------------------

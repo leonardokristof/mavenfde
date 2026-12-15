@@ -51,7 +51,7 @@ def attempt(message: str, context: str | None, fixed_parser: bool) -> tuple:
 
     fiberly.complete = spy
     if context:
-        fiberly._records_for = lambda lookup: [{"id": "p0001", "output": context, "axes": {"intent": fiberly.PLAIN_CHECK, "record": ""}}]
+        fiberly._records_for = lambda lookup, areas=None: [{"id": "p0001", "output": context, "axes": {"intent": fiberly.PLAIN_CHECK, "record": ""}}]
     try:
         return fiberly.solve_from_records(Request(message=message)), outputs
     finally:
