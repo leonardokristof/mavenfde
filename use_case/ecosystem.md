@@ -161,3 +161,46 @@ At work the teams that own the source systems are going to expose them as MCP se
 -->
 
 <!-- Week 9 -->
+
+**Who answered?** Me, from maintaining the internal AI gateway and from working with the DevOps department, checked on 15 December 2026 against a colleague who has deployed three apps on the same platform.
+
+**What changed since Week 1.** Four Week 1 answers were guesses, and they are replaced here. Apps run on the company's GKE clusters, not Cloud Run or Azure Container Apps (1). The cloud is GCP only (2). Secrets come from masked CI variables written into a Kubernetes secret, not from the cloud's secret manager (6). The model goes through the internal AI gateway I maintain, not Claude on Azure (8). The Week 1 proxy and TLS findings stay as they are: they describe the work laptop, not the cluster.
+
+| # | Area | Question | Answer |
+| :---: | --- | --- | --- |
+| 1 | Compute | Where do internal apps run? | The company's GKE clusters, one for dev and one for prod. The DevOps department runs them and handles deployments. Each app gets its own namespace, internal only, behind the internal HTTPS gateway. |
+| 2 | Compute | Which cloud, or on-prem? | GCP, for everything. |
+| 3 | Compute | Is there a GPU pool, and how do you get on it? | Fiberly needs none: the model is hosted behind the internal AI gateway. |
+| 4 | Compute | Who owns the cluster, and what is their intake process? | The DevOps department. A GCP project with admin rights for us and a GKE namespace take about 2 days. The Helm chart and the GitLab CI/CD are ours; network openings and service account roles we ask DevOps for. Databases belong to the DBA team. |
+| 5 | Images | Is there an internal registry? | A shared Artifact Registry for dev and prod, versions told apart by tag. Images are built by Cloud Build from CI. |
+| 6 | Images | Is there a base image you must start from? | No. Fiberly's Dockerfile uses `python:3.12-slim` by tag and copies `uv` from ghcr.io as `latest`. Both get pinned by digest before prod. |
+| 7 | Images | Does an image need scanning or signing before it can run? | A secret scan runs in every pipeline before the image is pushed. Vulnerability scanning and an SBOM come before prod. No signing; the platform does not ask for it. |
+| 8 | Identity | How do users authenticate? | Entra ID single sign-on, for the whole company and every system. |
+| 9 | Identity | Is SSO terminated before my app, or must I implement it? | Before it. Users sign in with Entra ID and every request reaches the app with an Entra token. The app checks the token itself (signature, issuer, audience, expiry) and takes the operator and the role from it. Fiberly does not check one yet. That comes first before prod, and it is what `why()` from Week 7 waits for. |
+| 10 | Identity | How does my app authenticate outward? | The model: through the internal AI gateway, with a service account of its own for Fiberly. The source systems: Trino and Pagesnap's MySQL with a read-only account, later the owners' MCP servers on the central MCP gateway. |
+| 11 | Identity | Is workload identity available, or is it secrets? | Workload identity, for GCP services. Fiberly calls none directly, so its credentials are secrets: the gateway key and the read-only database passwords. |
+| 12 | Identity | Is my service reachable except through the gateway? | No. A default-deny NetworkPolicy lets in only the gateway's namespace and monitoring. |
+| 13 | Secrets | Where do secrets live? | Masked GitLab CI variables, written into a Kubernetes secret at deploy time. Nothing in the image. |
+| 14 | Secrets | How are they injected, and how are they rotated? | As environment variables from that secret. No rotation: a new value is a new CI variable and a new deploy. |
+| 15 | Network | Can the app reach the internet? Via a proxy? | From the cluster, through Cloud NAT with a fixed address. Fiberly needs no public host: the gateway and the source systems are internal. The proxy, PAC file and corporate CA from Week 1 are the laptop's. |
+| 16 | Network | What is on the egress allowlist, and who adds to it? | No allowlist per host: public HTTPS goes out through NAT. A firewall request for a new host takes about 3 days, longer if it needs a security procedure. |
+| 17 | Network | Which VPC or VNet, and what can it reach internally? | The clusters are in the company network, the same one as the systems Fiberly reads, so Trino, Pagesnap and the gateway are reachable from there. If one is not, it gets a proxy rule. |
+| 18 | Data | What classification may this app process? | Internal operational data with personal data in it: addresses, the names of responsible people, and in AAMS possibly customer details. |
+| 19 | Data | May data leave the region? | No. The internal AI gateway is Vertex AI underneath, EU only, and the source data stays where it is. |
+| 20 | Data | How long may prompts and responses be retained? | No limit is defined; it depends on the use case. Fiberly's Week 7 log keeps every request with the records it read, so it needs a retention rule before prod. The business owner already said: no memory about a person until its retention is approved. |
+| 21 | Data | Is there a DLP scan on egress? | Unknown. |
+| 22 | Models | Is there an approved internal LLM endpoint? | Yes, the internal AI gateway, which I maintain. Fiberly gets its own service account on it. |
+| 23 | Models | May I download open weights? From where? | No. Fiberly uses the hosted models on the gateway. The Week 8 fine-tune of Qwen3-1.7B stays a course experiment. |
+| 24 | Models | Is there a model registry or an approval process? | No registry of our own. The gateway decides which models it offers, and those are already approved, so a new project on it needs no model approval of its own. |
+| 25 | Legacy | What must this integrate with, and who owns it? | The building register, FIS, AAMS, the contact matrix and Pagesnap, through Trino and MySQL, later through their owners' MCP servers. Each system's team owns its system. |
+| 26 | Legacy | Is it real-time or batch? | Real-time. |
+| 27 | Process | Who approves a deployment? | Dev deploys from CI on its own. Prod waits for one manual approval from the business owner of the tool, who accepted that role. Changes on the cluster side go through DevOps. |
+| 28 | Process | What review is required, and how long does it take? | Code review, QA and the pipeline tests, including the eval gate, before every deploy. The model path needs no separate Security agreement: the internal AI gateway already has one, and Fiberly's model calls go through it. |
+| 29 | Process | Who is on call for it once it is live? | Our team. The business side does not take it over. If a deploy fails or the cluster has a problem, the DevOps department handles the GKE side. |
+| 30 | Process | What is the rollback procedure? | Redeploy the previous image tag. One copy with `Recreate`; the log stays on its disk. |
+
+**Model licence**
+
+| Model | Licence | Who signs |
+| --- | --- | --- |
+| `claude-haiku-5-5`, kept in Week 8, through the internal AI gateway on Vertex AI in the EU | A closed model under the provider's commercial terms through Google Cloud. No weights are downloaded. | Nobody new: the gateway's existing approval covers it. I set up Fiberly's service account on the gateway myself, as its maintainer. |
