@@ -161,10 +161,13 @@ answers. Whether a local model is a realistic path at HT is in
 
 ## Step 6: show it to someone who knows the real data
 
-Not done yet. Nobody who sees real operator questions could look at the rows this week. A
-meeting with the business owner of the tool is planned by Friday, 23 October 2026, to show
-twenty rows and the datasheet and ask the three questions. Until then the axes and the rows
-stay as they are, which is logged in
+Done on 23 November 2026, a month later than planned. I showed the business owner of the tool
+twenty rows and the datasheet and asked the three questions in order. He would not call any row
+impossible without checking with operators, but some look artificial: real operators put
+availability, request status and the responsible person into one message, often with no clean
+ADM ID, AAMS number or address. He does not accept that 79% of questions are plain status checks,
+because that share comes from how I generated the set. The rows stay as they are; the next step is
+collecting real operator questions with how often each kind comes up. Logged in
 [`use_case/stakeholders.md`](../../use_case/stakeholders.md) and `use_case/decisions.md`.
 
 ## Bring it to work

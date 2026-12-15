@@ -63,7 +63,7 @@ rubric's list, answered.
 | --- | --- | --- |
 | Fair | How much data does each call return, and what does that cost you? | Measured in Step 5, and the size is now part of the switch condition |
 | Fair | What is the worst failure you have seen it produce? | An answer that contradicts the status or project of its own record does not go out; shown on Friday |
-| Open | What happens if you do nothing, and who absorbs that cost? | Nobody has timed one lookup by hand; asked of the business owner on 13 November |
+| Open | What happens if you do nothing, and who absorbs that cost? | About 10 to 15 minutes, the business owner's first estimate on 23 November, not a measured HT average. Nobody has timed one lookup by hand yet |
 
 ## Step 2: the second way
 
@@ -180,10 +180,14 @@ open, because only the business owner can answer it, on Friday.
 
 ## Step 7: the refined demo
 
-Not done yet. The refined demo is shown to the business owner of the tool on Friday, 13 November 2026,
-with the three questions in order and then the open one. Their answers go here, in
-[`stakeholders.md`](../../use_case/stakeholders.md) and in
-[`decisions.md`](../../use_case/decisions.md); both already have a Week 5 row saying it has not happened.
+Shown to the business owner of the tool on 23 November 2026, ten days later than planned, with the three
+questions in order; the open one I asked by message afterwards. On Monday he would use it to set priorities:
+late requests first, then cases where the systems disagree, and send operators to the responsible person.
+Only with the source shown and a plain "not enough data" when it is missing, and it changes no status, sends
+no escalation and gives customers no date. Before trusting it he wants to see two systems that disagree,
+several requests for one address, no responsible person, an unknown deadline, stale data and an unexpected
+question. The decision stays and gets two conditions for a wider pilot. Logged in
+[`stakeholders.md`](../../use_case/stakeholders.md) and [`decisions.md`](../../use_case/decisions.md).
 
 ## Step 8: bring it to work
 
