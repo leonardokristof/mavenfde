@@ -221,7 +221,9 @@ From today to the first prod deploy. Security and the DPO are not on it: the int
 | --- | --- | --- | --- |
 | GCP project and GKE namespace, dev and prod | DevOps department | about 2 days | A request for the app |
 | Network: Entra ID through NAT, and a proxy rule if a source system is not reachable | DevOps department | about 3 days, longer if it needs a security procedure | The host, the port and why |
-| Fiberly's service account on the internal AI gateway | Me, as the gateway's maintainer | TODO(time) | Nothing |
-| Read-only accounts on Trino and Pagesnap | The owner of each system | TODO(time) | The service account and the tables it reads |
-| App registration in Entra ID, with the `Fiberly.Area` roles | The Entra ID owners | TODO(time) | The app's name, its roles and its address |
-| Prod deploy approval | Business owner of the tool | TODO(time) | A green pipeline on dev |
+| Fiberly's service account on the internal AI gateway | Me, as the gateway's maintainer | under a minute, I create it myself | Nothing |
+| Read-only accounts on Trino and Pagesnap | The owner of each system | about 3 to 4 days, because it takes a meeting and the wait is for when they are free | A meeting: the service account and the tables it reads |
+| App registration in Entra ID, with the `Fiberly.Area` roles | The Entra ID team | 2 to 3 days at most; they are quick in practice | An e-mail with the app's name, its roles and its address; they create it and write back |
+| Prod deploy approval | Business owner of the tool | no wait: he has already approved it | A green pipeline on dev |
+
+The longest path is DevOps: the namespace first, then the network, about 5 days together. The accounts and the Entra ID registration run alongside it, so the first deploy to prod is about a week from the first request.
