@@ -91,6 +91,6 @@ would notice.
 
 | Week | Decision | Why, and what you rejected |
 | --- | --- | --- |
-| 3 | Retrieval approach | <!-- TC3 --> |
-| 5 | Agent architecture | <!-- TC5 --> |
-| 8 | Model | <!-- TC8 --> |
+| 3 | Retrieval approach: a pipeline. The model parses the message, code looks an ID up exactly or searches an address with BM25 and keeps only a record with the same street, house number and city | *Measured* on ten labelled questions, 3 runs each: 30/30 at $0.00021 and 2.3 s a question. Rejected: agentic RAG (29/30, $0.00048), DCI over a wiki (29/30, $0.00244), a BM25 and dense hybrid (26/30; dense found none of the ID questions). Every question carries an ID or a full address, so ranking adds nothing, and a near miss is refused before the model. Details in `decisions.md`, Week 3 |
+| 5 | Agent architecture: the pipeline stays, and reads the systems itself (register, FIS, AAMS and the contact matrix through Trino, Pagesnap from MySQL), all in `systems.py` so it can move behind the owners' MCP servers later | Rejected: an agent over MCP, built and measured. On the 22 labels the pipeline passed 22 and the agent 18, at 2.4 s against 4.8 s and $0.00027 against $0.00075 a question; the agent guessed wrong whether a bare number was an ADM ID or an AAMS number. Also rejected: an MCP server in front of Fiberly, Code Mode, UTCP, a skill, a subagent. Details in `decisions.md`, Week 5 |
+| 8 | Model: Claude Haiku 5.5 through the internal AI gateway | *Measured* on the same 106 cases: `outcome` Haiku 0.87, prompted qwen3:8b 0.84, the Qwen3-1.7B LoRA fine-tune 0.80; p95 3.7 s, 9.2 s and 22.9 s against an 18 s budget. Haiku costs $0.38 per 1,000 requests against about $655 a month for one L4 GPU. Rejected: the fine-tune and a GPU server. My manager confirmed the Google contract covers EU data, so residency is no reason to self-host. Details in `decisions.md`, Week 8 |

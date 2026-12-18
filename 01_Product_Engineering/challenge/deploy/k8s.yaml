@@ -66,6 +66,9 @@ spec:
             # Two calls out nobody asks for: Gradio's usage analytics and LiteLLM's price list from GitHub.
             - { name: GRADIO_ANALYTICS_ENABLED, value: "False" }
             - { name: LITELLM_LOCAL_MODEL_COST_MAP, value: "True" }
+            # Week 10 load test: Gradio's default runs one request at a time per endpoint, so throughput stopped at about
+            # 29 a minute. At 8, one pod held 8 at once at p95 3.0 s, inside its 1 CPU and 1 GiB.
+            - { name: GRADIO_DEFAULT_CONCURRENCY_LIMIT, value: "8" }
           envFrom:
             - secretRef: { name: fiberly-secrets }   # OPENAI_API_KEY (the gateway key), PAGESNAP_PASSWORD
           resources:
