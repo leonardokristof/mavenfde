@@ -1,9 +1,9 @@
 import json
 import os
 import re
+import threading
 import unicodedata
 from collections import Counter
-from functools import cache
 
 import pymysql
 import trino
@@ -13,17 +13,27 @@ PLAIN_CHECK = "a general check of the building"
 CONFLICT = "the field data and the network status disagree; the field data is newer and wins"
 
 
-@cache
+# Week 10: one connection per thread, not one for the whole process. The Week 10 load test showed a single shared
+# MySQL connection breaking as soon as two requests ran at once, and staying broken until a restart. MySQL also closes
+# a connection idle for 8 hours, so at 11 to 20 requests a day the first question each morning would have hit it too.
+_local = threading.local()
+
+
 def _trino():
-    return trino.dbapi.connect(host=os.getenv("TRINO_HOST", "localhost"), port=int(os.getenv("TRINO_PORT", "8085")),
-                               user="fiberly")
+    if not hasattr(_local, "trino"):
+        _local.trino = trino.dbapi.connect(host=os.getenv("TRINO_HOST", "localhost"), port=int(os.getenv("TRINO_PORT", "8085")),
+                                           user="fiberly")
+    return _local.trino
 
 
-@cache
 def _pagesnap():
-    return pymysql.connect(host=os.getenv("PAGESNAP_HOST", "127.0.0.1"), port=int(os.getenv("PAGESNAP_PORT", "3307")),
-                           user=os.getenv("PAGESNAP_USER", "fiberly_ro"), password=os.getenv("PAGESNAP_PASSWORD", "local-mock-only"),
-                           database="pagesnap", autocommit=True, cursorclass=pymysql.cursors.DictCursor)
+    if not hasattr(_local, "pagesnap"):
+        _local.pagesnap = pymysql.connect(host=os.getenv("PAGESNAP_HOST", "127.0.0.1"), port=int(os.getenv("PAGESNAP_PORT", "3307")),
+                                          user=os.getenv("PAGESNAP_USER", "fiberly_ro"),
+                                          password=os.getenv("PAGESNAP_PASSWORD", "local-mock-only"),
+                                          database="pagesnap", autocommit=True, cursorclass=pymysql.cursors.DictCursor)
+    _local.pagesnap.ping(reconnect=True)  # reopens a connection the server closed; a no-op round trip otherwise
+    return _local.pagesnap
 
 
 def _rows(name: str, sql: str, params: tuple) -> list[dict]:
